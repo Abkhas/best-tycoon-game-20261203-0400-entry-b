@@ -1,0 +1,6 @@
+[
+  { "name": "1-market.jpg", "query": "?shot=cover" },
+  { "name": "2-title.jpg", "query": "?shot=title" },
+  { "name": "3-plot.jpg", "query": "?shot=plot" },
+  { "name": "4-ledger.jpg", "query": "?shot=ledger" }
+]

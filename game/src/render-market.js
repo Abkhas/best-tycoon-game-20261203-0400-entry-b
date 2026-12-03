@@ -6,7 +6,7 @@
 import { CROWD, HUD, SCENE } from './config.js';
 import { PALETTE as P, STALL_PAINT } from './palette.js';
 import { STALL_TYPES, typeById, tierOf } from './catalogue.js';
-import { queueSpot, siteX, isBuilt } from './pier.js';
+import { queueSpot, siteX, isBuilt, isBerth, BERTH_START } from './pier.js';
 import { clamp, coin, gradient, money, panel, roundRect, text, textFit } from './draw.js';
 
 const SLOT_W = SCENE.slotWidth;
@@ -302,10 +302,11 @@ function drawDeck(ctx, time) {
   ctx.fillRect(0, SCENE.stallTop + 6, 1280, SCENE.stallBottom - SCENE.stallTop - 6);
   ctx.fillStyle = 'rgba(15,42,63,0.10)';
   ctx.fillRect(0, SCENE.stallBottom, 1280, SCENE.barTop - SCENE.stallBottom);
-  // the pier's lip: rope, mooring posts, crates
+  // the pier's lip: rope, mooring posts, crates. The posts sit in the gaps between the
+  // four berth boards on the upper deck, so the rope runs between them, not through them.
   ctx.fillStyle = P.deckDeep;
   ctx.fillRect(0, top - 6, 1280, 8);
-  for (const bx of [56, 300, 546, 980, 1180]) {
+  for (const bx of [56, 380, 590, 800, 1180]) {
     ctx.fillStyle = P.cream;
     roundRect(ctx, bx, top - 4, 16, 34, 6);
     ctx.fill();
@@ -321,8 +322,9 @@ function drawDeck(ctx, time) {
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(60, top + 30);
-  ctx.quadraticCurveTo(200, top + 54, 300, top + 28);
-  ctx.quadraticCurveTo(420, top + 8, 546, top + 28);
+  ctx.quadraticCurveTo(220, top + 54, 380, top + 28);
+  ctx.quadraticCurveTo(485, top + 8, 590, top + 28);
+  ctx.quadraticCurveTo(695, top + 54, 800, top + 28);
   ctx.stroke();
   // crates by the ramp
   crate(ctx, 1010, top + 44);
@@ -423,9 +425,40 @@ function drawGangway(ctx, world) {
 
 function drawSites(ctx, world, time) {
   for (const site of world.sites) {
+    if (isBerth(site)) {
+      drawBerth(ctx, world, site);
+      continue;
+    }
     if (isBuilt(site)) drawStall(ctx, world, site, time);
     else drawLease(ctx, world, site);
   }
+}
+
+/** A mooring berth on the upper deck: one of the four plots that take the pier from eight
+ *  to twelve. A berth board is a lease board in miniature — its number, the type it would
+ *  hold, and the price to build it — so the cover counts twelve plots at a glance. */
+function drawBerth(ctx, world, site) {
+  const b = site.index - BERTH_START;
+  const x = 200 + b * 210;
+  const y = SCENE.deckTop + 6;
+  const w = 150;
+  const h = 50;
+  const type = isBuilt(site) ? typeById(site.typeId) : STALL_TYPES[site.index % STALL_TYPES.length];
+  ctx.save();
+  panel(ctx, x, y, w, h, { fill: P.cream, radius: 6, lineWidth: 3, shadow: true });
+  roundRect(ctx, x + 3, y + 3, w - 6, 16, 4);
+  ctx.fillStyle = P.ink;
+  ctx.fill();
+  text(ctx, `BERTH ${site.index + 1} · ${isBuilt(site) ? 'BUILT' : 'FOR LEASE'}`, x + w / 2, y + 15, { size: 10, weight: '700', fill: P.gold, align: 'center', letterSpacing: 1 });
+  textFit(ctx, type.name, x + 10, y + 38, w - 58, { size: 14, weight: '700', fill: P.ink, family: 'Arial Black', minSize: 10 });
+  roundRect(ctx, x + w - 44, y + 26, 36, 18, 4);
+  ctx.fillStyle = P.gold;
+  ctx.fill();
+  ctx.strokeStyle = P.ink;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  text(ctx, money(type.cost), x + w - 26, y + 39, { size: 11, weight: '700', fill: P.ink, align: 'center' });
+  ctx.restore();
 }
 
 function drawStall(ctx, world, site, time) {

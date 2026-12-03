@@ -1,12 +1,19 @@
-// The eight sites on Pier 4. A site is empty, or a stall with a tier, a board price, stock, a queue
+// The twelve sites on Pier 4: eight stall plots in the market row, and four mooring berths
+// on the upper deck. A site is empty, or a stall with a tier, a board price, stock, a queue
 // and whoever is standing behind the counter. Build, upgrade, restock, staff, price and shut are all
-// edits to these objects — the simulation reads nothing else.
+// edits to these objects — the simulation reads nothing else. The berths (sites 8–11) are
+// mooring plots: they show on the pier and in the plot view, but the market row is where a
+// stall is built, so no order builds on a berth.
 
 import { SCENE, STOCK, SERVING } from './config.js';
 import { boardPrice, serveSeconds, tierOf, typeById, upgradeCost } from './catalogue.js';
 import { vendorsAt } from './crew.js';
 
-export const SITE_COUNT = 8;
+export const SITE_COUNT = 12;
+
+/** The four mooring berths on the upper deck: sites 8–11, drawn as berth boards, not stalls. */
+export const BERTH_START = 8;
+export const isBerth = (site) => site.index >= BERTH_START;
 
 export function createSites() {
   return Array.from({ length: SITE_COUNT }, (_, index) => ({

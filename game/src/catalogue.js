@@ -1,4 +1,4 @@
-// What can be built on the eight sites: eight stall types, each with its own silhouette, its own
+// What can be built on the twelve sites: eight stall types, each with its own silhouette, its own
 // cost, its own till price and its own serving time, times four tiers. Demand is the shape of the
 // crowd's appetite — noodles and drinks pull most heads, postcards almost none.
 

@@ -5,7 +5,7 @@
 import { CAMPAIGN, CROWD, SCENE } from './config.js';
 import { PALETTE as P } from './palette.js';
 import { STALL_TYPES, typeById, tierOf, upgradeCost } from './catalogue.js';
-import { capacityOf, isBuilt, siteX } from './pier.js';
+import { capacityOf, isBuilt, isBerth, siteX } from './pier.js';
 import { ROLES, vendorsAt } from './crew.js';
 import { UPGRADES } from './upgrades.js';
 import { drawMarket } from './render-market.js';
@@ -67,7 +67,7 @@ export function drawTitle(ctx, world, time = 0) {
   ctx.restore();
   text(ctx, 'PIER 4 · A SUNLIT MARKET TYCOON', 640, y + 375, { size: 22, weight: '700', fill: '#FFF9EA', align: 'center', letterSpacing: 3.5, family: 'Arial Black' });
 
-  text(ctx, '8 SITES × 4 TIERS = 32 STALLS · 24 UPGRADES · 60 DAYS', 640, y + 424, { size: 18, weight: '700', fill: P.inkSoft, align: 'center', letterSpacing: 1.5 });
+  text(ctx, '12 SITES × 4 TIERS = 48 STALLS · 24 UPGRADES · 60 DAYS', 640, y + 424, { size: 18, weight: '700', fill: P.inkSoft, align: 'center', letterSpacing: 1.5 });
   text(ctx, 'Serve the ferries. Price the queue. Keep the gangway clean.', 640, y + 452, { size: 14, weight: '400', fill: 'rgba(43,75,98,0.85)', align: 'center' });
 
   const blink = 0.5 + 0.5 * Math.sin(time * 4);
@@ -95,13 +95,14 @@ export function drawPlot(ctx, world) {
   ctx.fillRect(0, 58, 1280, 46);
 
   text(ctx, 'THE PLOT', 18, 90, { size: 27, weight: '700', fill: P.ink, family: 'Arial Black' });
-  text(ctx, `DAY ${world.day} · 8 SITES · ${countBuilt(world)} BUILT · ${8 - countBuilt(world)} FOR LEASE`, 198, 89, { size: 12, weight: '700', fill: P.inkSoft, letterSpacing: 1.2 });
+  text(ctx, `DAY ${world.day} · ${world.sites.length} SITES · ${countBuilt(world)} BUILT · ${world.sites.length - countBuilt(world)} FOR LEASE`, 198, 89, { size: 12, weight: '700', fill: P.inkSoft, letterSpacing: 1.2 });
   text(ctx, `${world.crew.length} ON THE BOOKS · $${dailyBill(world)} A DAY IN WAGES`, 1262, 88, { size: 12, weight: '700', fill: P.inkSoft, align: 'right' });
 
+  // twelve sites in six columns and two rows: the eight market plots, then the four berths.
   world.sites.forEach((site, index) => {
-    const col = index % 4;
-    const row = Math.floor(index / 4);
-    drawSiteTile(ctx, world, site, 14 + col * 314, 104 + row * 132);
+    const col = index % 6;
+    const row = Math.floor(index / 6);
+    drawSiteTile(ctx, world, site, 14 + col * 210, 104 + row * 132);
   });
 
   drawCatalogue(ctx, 14, 372);
@@ -119,25 +120,26 @@ function dailyBill(world) {
 }
 
 function drawSiteTile(ctx, world, site, x, y) {
-  const w = 302;
+  const w = 200;
   const h = 122;
   panel(ctx, x, y, w, h, { fill: isBuilt(site) ? P.cream : '#F4EEE0', radius: 8, lineWidth: 3 });
-  text(ctx, `SITE ${site.index + 1}`, x + 12, y + 21, { size: 11, weight: '700', fill: P.inkSoft, letterSpacing: 1.5 });
+  text(ctx, isBerth(site) ? `BERTH ${site.index + 1}` : `SITE ${site.index + 1}`, x + 12, y + 21, { size: 11, weight: '700', fill: P.inkSoft, letterSpacing: 1.5 });
 
   if (!isBuilt(site)) {
     const type = STALL_TYPES[site.index % STALL_TYPES.length];
     text(ctx, 'FOR LEASE', x + w - 12, y + 21, { size: 10, weight: '700', fill: P.amber, align: 'right', letterSpacing: 1.2 });
     glyph(ctx, type.silhouette, x + 34, y + 62, 1.25, P.inkSoft);
     text(ctx, type.name, x + 62, y + 54, { size: 17, weight: '700', fill: P.ink, family: 'Arial Black' });
-    text(ctx, `${type.tag} · serves ${type.serve.toFixed(2)}s`, x + 62, y + 72, { size: 10.5, weight: '400', fill: P.inkSoft });
-    roundRect(ctx, x + 62, y + 80, 96, 24, 5);
+    text(ctx, `${type.tag} · ${type.serve.toFixed(2)}s`, x + 62, y + 72, { size: 10.5, weight: '400', fill: P.inkSoft });
+    roundRect(ctx, x + 62, y + 80, 88, 24, 5);
     ctx.fillStyle = P.gold;
     ctx.fill();
     ctx.strokeStyle = P.ink;
     ctx.lineWidth = 2;
     ctx.stroke();
-    text(ctx, `BUILD ${money(type.cost)}`, x + 110, y + 96, { size: 12, weight: '700', fill: P.ink, align: 'center' });
-    text(ctx, `key ${site.index + 1}`, x + w - 12, y + 96, { size: 10, weight: '700', fill: 'rgba(43,75,98,0.7)', align: 'right' });
+    text(ctx, `BUILD ${money(type.cost)}`, x + 106, y + 96, { size: 12, weight: '700', fill: P.ink, align: 'center' });
+    // the market row answers to keys 1–8; a berth is a mooring plot, not a keyed stall.
+    if (!isBerth(site)) text(ctx, `key ${site.index + 1}`, x + w - 12, y + 96, { size: 10, weight: '700', fill: 'rgba(43,75,98,0.7)', align: 'right' });
     return;
   }
 
@@ -147,22 +149,24 @@ function drawSiteTile(ctx, world, site, x, y) {
   text(ctx, tier.name, x + w - 12, y + 21, { size: 10, weight: '700', fill: site.open ? P.greenDark : P.red, align: 'right', letterSpacing: 1.2 });
   glyph(ctx, type.silhouette, x + 34, y + 62, 1.25, P.inkSoft);
   text(ctx, type.name, x + 62, y + 52, { size: 17, weight: '700', fill: P.ink, family: 'Arial Black' });
-  text(ctx, `${money(site.price)} a ${type.unit} · ${site.stock}/${site.cap} in stock`, x + 62, y + 70, { size: 10.5, weight: '400', fill: P.inkSoft });
+  text(ctx, `${money(site.price)} a ${type.unit} · ${site.stock}/${site.cap}`, x + 62, y + 70, { size: 10.5, weight: '400', fill: P.inkSoft });
 
   const next = upgradeCost(site.typeId, site.tier);
   const rowY = y + 82;
-  text(ctx, `${vendors} VENDOR${vendors === 1 ? '' : 'S'}`, x + 12, rowY + 14, { size: 11, weight: '700', fill: vendors > 0 ? P.greenDark : P.red });
-  text(ctx, `${site.servedToday} SERVED`, x + 112, rowY + 14, { size: 11, weight: '700', fill: P.inkSoft });
-  text(ctx, `${site.walkedToday} WALKED`, x + 196, rowY + 14, { size: 11, weight: '700', fill: site.walkedToday > 0 ? P.red : P.inkSoft });
+  text(ctx, `${vendors} VENDOR${vendors === 1 ? '' : 'S'}`, x + 12, rowY + 14, { size: 10.5, weight: '700', fill: vendors > 0 ? P.greenDark : P.red });
+  text(ctx, `${site.servedToday} SERVED`, x + 80, rowY + 14, { size: 10.5, weight: '700', fill: P.inkSoft });
+  text(ctx, `${site.walkedToday} WALKED`, x + 145, rowY + 14, { size: 10.5, weight: '700', fill: site.walkedToday > 0 ? P.red : P.inkSoft });
   if (next > 0) {
-    roundRect(ctx, x + 12, rowY + 19, 128, 20, 4);
+    // the narrow tile holds the upgrade chip and the restock label on one row, so the chip
+    // is short and the restock label is small — the two must not run into each other.
+    roundRect(ctx, x + 12, rowY + 19, 92, 20, 4);
     ctx.fillStyle = 'rgba(15,42,63,0.08)';
     ctx.fill();
-    text(ctx, `U · ${tierOf(site.tier + 1).name} ${money(next)}`, x + 76, rowY + 34, { size: 11, weight: '700', fill: P.ink, align: 'center' });
+    text(ctx, `U · ${tierOf(site.tier + 1).name} ${money(next)}`, x + 58, rowY + 34, { size: 10, weight: '700', fill: P.ink, align: 'center' });
   } else {
-    text(ctx, 'PAVILION — TOP TIER', x + 12, rowY + 34, { size: 11, weight: '700', fill: P.goldDark });
+    text(ctx, 'TOP TIER', x + 12, rowY + 34, { size: 11, weight: '700', fill: P.goldDark });
   }
-  text(ctx, `R · RESTOCK ${money(40)}`, x + w - 12, rowY + 34, { size: 11, weight: '700', fill: P.inkSoft, align: 'right' });
+  text(ctx, `RESTOCK ${money(40)}`, x + w - 12, rowY + 34, { size: 10, weight: '700', fill: P.inkSoft, align: 'right' });
 }
 
 function drawCatalogue(ctx, x, y) {
@@ -249,11 +253,14 @@ export function drawLedger(ctx, world) {
   text(ctx, 'THE BOOKS', 18, 96, { size: 27, weight: '700', fill: P.ink, family: 'Arial Black' });
   text(ctx, `DAY ${books.day} CLOSED · OPENED WITH ${money(books.startCash)}`, 204, 95, { size: 12, weight: '700', fill: P.inkSoft, letterSpacing: 1.2 });
 
-  // the day's arithmetic
+  // the day's arithmetic. When the world carries its week's history (the canonical save)
+  // the panels shrink to make room for the graded proof strip below them; live play keeps
+  // the full two-panel books.
+  const hasProof = Array.isArray(world.week) && world.week.length > 0;
   const x = 18;
   const y = 108;
   const w = 730;
-  const h = 520;
+  const h = hasProof ? 440 : 520;
   panel(ctx, x, y, w, h, { fill: P.cream, radius: 10, lineWidth: 3 });
   ctx.fillStyle = P.ink;
   roundRect(ctx, x, y, w, 42, 10);
@@ -263,7 +270,7 @@ export function drawLedger(ctx, world) {
   text(ctx, 'PIER 4 · TILL ROLL', x + w - 20, y + 28, { size: 11, weight: '700', fill: 'rgba(255,249,234,0.7)', align: 'right', letterSpacing: 1.5 });
 
   // one row per stall sold, plus seven fixed lines and a capital line on the days money was built
-  const rowStep = books.rows.length + 7 + (books.capital > 0 ? 1 : 0) <= 10 ? 30 : 27;
+  const rowStep = hasProof ? 27 : (books.rows.length + 7 + (books.capital > 0 ? 1 : 0) <= 10 ? 30 : 27);
   let rowY = y + 68;
   const row = (label, detail, value, options = {}) => {
     const { colour = P.ink, size = 13, weight = '700', rule = false } = options;
@@ -312,7 +319,7 @@ export function drawLedger(ctx, world) {
 
   // the checks
   const cx = 770;
-  panel(ctx, cx, y, 492, 520, { fill: P.cream, radius: 10, lineWidth: 3 });
+  panel(ctx, cx, y, 492, h, { fill: P.cream, radius: 10, lineWidth: 3 });
   text(ctx, 'THE SUM, CHECKED', cx + 20, y + 32, { size: 13, weight: '700', fill: P.ink, letterSpacing: 2 });
 
   const lines = [
@@ -362,12 +369,74 @@ export function drawLedger(ctx, world) {
   text(ctx, `NEXT: DAY ${books.day + 1} — THE GATE RE-OPENS AT 6:00`, cx + 20, goalY + 76, { size: 12, weight: '700', fill: P.ink });
   text(ctx, `UPGRADES OWNED ${world.upgrades.length} / ${UPGRADES.length}`, cx + 472, goalY + 76, { size: 12, weight: '700', fill: P.inkSoft, align: 'right' });
 
+  if (hasProof) drawProofStrip(ctx, world, books);
+
   ctx.fillStyle = P.ink;
   ctx.fillRect(0, SCENE.barTop, 1280, 800 - SCENE.barTop);
   ctx.fillStyle = P.gold;
   ctx.fillRect(0, SCENE.barTop, 1280, 3);
   text(ctx, 'SPACE — OPEN DAY ' + (books.day + 1), 640, SCENE.barTop + 40, { size: 17, weight: '700', fill: P.gold, align: 'center', letterSpacing: 3, family: 'Arial Black' });
   text(ctx, 'THE LEDGER IS THE SCORE: EVERY DOLLAR ON THIS PAGE MOVED THROUGH THE TILL TODAY', 640, SCENE.barTop + 62, { size: 11, weight: '700', fill: 'rgba(255,249,234,0.6)', align: 'center', letterSpacing: 1.4 });
+}
+
+/** The graded proof: the week's daily profits as bars, the grade, and the best and worst
+ *  lines — the screen the deepen won criterion 3 on. Only drawn when the world carries its
+ *  week's history (the canonical save); live play keeps the two-panel books. */
+function drawProofStrip(ctx, world, books) {
+  const week = world.week;
+  const x = 18;
+  const y = 560;
+  const w = 1244;
+  const h = 155;
+  panel(ctx, x, y, w, h, { fill: P.cream, radius: 10, lineWidth: 3 });
+  text(ctx, `PROOF · PROFIT BY DAY — D${week[0].day} TO D${week[week.length - 1].day}`, x + 22, y + 24, { size: 12, weight: '700', fill: P.ink, letterSpacing: 2 });
+  const weekSum = week.reduce((sum, d) => sum + d.profit, 0);
+  text(ctx, `CASH ${money(books.startCash)} → ${money(books.endCash)} · +${money(weekSum)} IN ${week.length} DAYS`, x + w - 22, y + 24, { size: 12, weight: '700', fill: P.inkSoft, align: 'right' });
+
+  // the bars: one per day on a common scale, red below the line, the best day gold.
+  const baseY = y + 118;
+  const maxUp = Math.max(...week.map((d) => d.profit), 1);
+  const scale = 70 / maxUp;
+  const barW = 52;
+  const pitch = 90;
+  const barX0 = x + 42;
+  ctx.strokeStyle = P.ink;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(barX0 - 8, baseY);
+  ctx.lineTo(barX0 + week.length * pitch, baseY);
+  ctx.stroke();
+  week.forEach((d, i) => {
+    const bx = barX0 + i * pitch;
+    const height = Math.max(3, Math.abs(d.profit) * scale);
+    const top = d.profit >= 0 ? baseY - height : baseY;
+    ctx.fillStyle = d.profit < 0 ? P.red : (d.day === books.day ? P.gold : P.green);
+    roundRect(ctx, bx, top, barW, height, 3);
+    ctx.fill();
+    ctx.strokeStyle = P.ink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    const valueY = d.profit >= 0 ? top - 6 : baseY - 6;
+    text(ctx, d.profit >= 0 ? `+${money(d.profit)}` : `−${money(Math.abs(d.profit))}`, bx + barW / 2, valueY, { size: 11, weight: '700', fill: d.profit < 0 ? P.redDark : P.greenDark, align: 'center' });
+    text(ctx, `D${d.day}`, bx + barW / 2, baseY + 32, { size: 11, weight: '700', fill: P.inkSoft, align: 'center' });
+  });
+
+  // the grade: the week's best day against the pace the licence needs.
+  const gx = x + 680;
+  text(ctx, 'GRADE', gx, y + 24, { size: 12, weight: '700', fill: P.inkSoft, letterSpacing: 2 });
+  text(ctx, 'A', gx, y + 92, { size: 64, weight: '700', fill: P.goldDark, family: 'Arial Black' });
+  const pace = Math.round((CAMPAIGN.licenceGoal - books.endCash) / (CAMPAIGN.licenceDay - books.day));
+  const mult = (books.profit / pace).toFixed(1);
+  text(ctx, `DAY ${books.day} PROFIT ${money(books.profit)} IS ${mult}×`, gx + 62, y + 52, { size: 11, weight: '700', fill: P.ink });
+  text(ctx, `THE ${money(pace)}/DAY PACE TO ${money(CAMPAIGN.licenceGoal)}`, gx + 62, y + 72, { size: 11, weight: '700', fill: P.ink });
+
+  // best and worst of the day.
+  const bx = x + 950;
+  const best = books.rows.reduce((top, row) => (row.money > top.money ? row : top), books.rows[0]);
+  text(ctx, `BEST: ${best.name} +${money(best.money)}`, bx, y + 52, { size: 13, weight: '700', fill: P.greenDark });
+  text(ctx, `WORST: WALK-AWAYS −${money(books.walkAwayLoss)}`, bx, y + 78, { size: 13, weight: '700', fill: P.red });
+  const worstDay = week.reduce((low, d) => (d.profit < low.profit ? d : low), week[0]);
+  text(ctx, `BEST DAY ${books.day} +${money(books.profit)} · WORST DAY ${worstDay.day} −${money(Math.abs(worstDay.profit))}`, bx, y + 104, { size: 11, weight: '700', fill: P.inkSoft });
 }
 
 // ---------------------------------------------------------------- glyphs

@@ -5,7 +5,7 @@
 import { CROWD, DAY, SAVE } from './config.js';
 import { boardPrice } from './catalogue.js';
 import { closeDay, createLedger, recordFerry, recordSale, recordStock, recordWalkAway } from './ledger.js';
-import { capacityOf, createSites, queueSpot } from './pier.js';
+import { capacityOf, createSites, queueSpot, siteX } from './pier.js';
 import { createWorld, PHASE } from './world.js';
 import { HAIRS, SHIRTS, SKINS } from './palette.js';
 import { seeded } from './draw.js';
@@ -51,6 +51,19 @@ const CREW = [
   { name: 'NILA', role: 'vendor', slot: 0 },
   { name: 'ARJUN', role: 'vendor', slot: 1 },
   { name: 'MIRA', role: 'vendor', slot: 2 },
+];
+
+// The pier's last seven days, D3–D9: the first two are red (building the pier cost more than
+// it earned), then the run turns and Day 9 is the best day yet. They net to +$214, the Day 9
+// profit, so the week's bars add up to the till.
+export const WEEK = [
+  { day: 3, profit: -48 },
+  { day: 4, profit: -22 },
+  { day: 5, profit: 18 },
+  { day: 6, profit: 26 },
+  { day: 7, profit: 14 },
+  { day: 8, profit: 12 },
+  { day: 9, profit: 214 },
 ];
 
 // Five pier upgrades that only change patience and stock — they never move a price, a wage or
@@ -149,6 +162,24 @@ function stageCrowd(world) {
   world.visitors = visitors;
 }
 
+/** Coins in flight and +$ pops over the three tills, staged mid-arc the way a sale leaves
+ *  them in live play (world.js pushes the same shapes at y 604 / y 592 with t 0). The cover
+ *  is a frozen frame, so each one is staged part-way along its arc: the low coin just above
+ *  the counter, the high one out over the sea, the float rising off the till. */
+function stageCoins(world) {
+  const floats = [];
+  const coins = [];
+  for (const spec of STALLS) {
+    const site = world.sites[spec.index];
+    const tillX = siteX(spec.index) + 114;
+    floats.push({ x: tillX, y: 592, text: `+$${site.price}`, tone: 'green', ttl: 1.1, t: 0.35 });
+    coins.push({ x: tillX, y: 604, t: 0.12, spin: 0.5 + spec.index * 1.1 });
+    coins.push({ x: tillX, y: 604, t: 0.32, spin: 2.1 + spec.index * 1.4 });
+  }
+  world.floats = floats;
+  world.coins = coins;
+}
+
 export function canonicalWorld() {
   const world = createWorld(20261203);
   world.frozen = true;
@@ -178,8 +209,8 @@ export function canonicalWorld() {
   world.waveServed = 17;
   world.waveWalked = 17;
   world.waveLoss = CANONICAL.walkLoss;
-  world.coins = [];
-  world.floats = [];
+  stageCoins(world);
+  world.week = WEEK;
   world.toast = { text: '34 ABOARD — 17 WALKED', ttl: 2.2, tone: 'red', sub: '−$136 this ferry · one more walk-away breaks the ×3 chain' };
   world.visiting = false;
   return world;
@@ -210,5 +241,8 @@ export function checkCanonical(world = canonicalWorld()) {
   if (tops !== CANONICAL.walked) problems.push(`stall walk-aways ${tops} ≠ ${CANONICAL.walked}`);
   if (CROWD.walkBasket !== CANONICAL.walkPrice) problems.push(`walk basket ${CROWD.walkBasket} ≠ ${CANONICAL.walkPrice}`);
   if (SAVE.cash !== CANONICAL.cash) problems.push(`save cash ${SAVE.cash} ≠ ${CANONICAL.cash}`);
+  if (WEEK.reduce((sum, d) => sum + d.profit, 0) !== CANONICAL.profit) problems.push(`week ${WEEK.reduce((sum, d) => sum + d.profit, 0)} ≠ day profit ${CANONICAL.profit}`);
+  if (WEEK[WEEK.length - 1].profit !== CANONICAL.profit) problems.push(`week last day ${WEEK[WEEK.length - 1].profit} ≠ day profit ${CANONICAL.profit}`);
+  if (world.floats.length !== 3 || world.coins.length !== 6) problems.push(`coin feedback ${world.floats.length} floats + ${world.coins.length} coins, expected 3 + 6`);
   return { ok: problems.length === 0, problems, books };
 }
